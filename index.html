@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Los 3 Tipos de Músculo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: The application is structured as a single-page educational guide. It begins with a general introduction, followed by the core interactive component: a selector to display detailed information about each of the three muscle types one by one. This focused view prevents information overload. This is followed by a static, side-by-side comparison table for quick reference and recall. Finally, a radar chart provides a quantitative visual summary of functional differences. This flow—from general to specific, then to comparison, and finally to visual analysis—is designed to facilitate learning and understanding for a user unfamiliar with the topic. It allows exploration at different levels of detail. -->
+    <!-- Visualization & Content Choices: 
+        1. Report Info: Individual muscle characteristics (Skeletal, Cardiac, Smooth). Goal: Inform/Organize. Viz/Presentation: Interactive content cards. Interaction: User clicks buttons to toggle visibility of detailed text, an icon, and key features for each muscle type. Justification: This focuses the user's attention on one muscle type at a time, making complex information more digestible. Method: HTML/CSS/JS DOM manipulation.
+        2. Report Info: Comparative features (Control, Striations, Location, etc.). Goal: Compare. Viz/Presentation: Static HTML table. Interaction: None. Justification: A table is the most effective and universally understood format for direct, multi-point comparison. Method: Styled HTML.
+        3. Report Info: Functional attributes (Speed, Fatigue Resistance, Control Type). Goal: Compare/Relationships. Viz/Presentation: Radar Chart. Interaction: Hovering over points reveals tooltips with specific ratings. Justification: A radar chart visually demonstrates the unique functional "profile" of each muscle type, making their trade-offs immediately apparent in a way text cannot. Library/Method: Chart.js on a Canvas element.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF6;
+            color: #3C3633;
+        }
+        .active-btn {
+            background-color: #E07A5F !important;
+            color: #FFFFFF !important;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+        .inactive-btn {
+            background-color: #f3f4f6;
+            color: #374151;
+        }
+        .content-card {
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+        }
+        .hidden-card {
+            opacity: 0;
+            transform: scale(0.95);
+            display: none;
+        }
+        .visible-card {
+            opacity: 1;
+            transform: scale(1);
+            display: block;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 450px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 450px;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <header class="text-center mb-12">
+            <h1 class="text-4xl md:text-5xl font-bold text-[#3C3633] tracking-tight">Explorador del Tejido Muscular</h1>
+            <p class="mt-4 text-lg text-gray-600 max-w-3xl mx-auto">Bienvenido al Explorador del Tejido Muscular, tu guía interactiva para entender los tres tipos de músculos: esquelético, cardíaco y liso. En esta página, puedes explorar cada tipo de músculo individualmente haciendo clic en los botones, comparar sus características en una tabla detallada y analizar sus diferencias funcionales en un gráfico dinámico. Diseñada para hacer el aprendizaje visual y sencillo, esta herramienta es perfecta para estudiantes o cualquier persona curiosa por la anatomía del cuerpo humano.</p>
+        </header>
+
+        <main>
+            <section id="interactive-explorer" class="mb-16">
+                <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
+                    <div class="text-center mb-8">
+                        <h2 class="text-2xl md:text-3xl font-bold text-[#3C3633]">Selecciona un Músculo para Explorar</h2>
+                        <p class="mt-2 text-gray-500">Haz clic en los botones para descubrir las características de cada tipo de músculo.</p>
+                        <div id="muscle-selector" class="mt-6 flex flex-wrap justify-center gap-3">
+                            <button data-muscle="skeletal" class="muscle-btn active-btn text-base font-semibold py-3 px-6 rounded-full transition-all duration-300 ease-in-out">Esquelético</button>
+                            <button data-muscle="cardiac" class="muscle-btn inactive-btn text-base font-semibold py-3 px-6 rounded-full transition-all duration-300 ease-in-out">Cardíaco</button>
+                            <button data-muscle="smooth" class="muscle-btn inactive-btn text-base font-semibold py-3 px-6 rounded-full transition-all duration-300 ease-in-out">Liso</button>
+                        </div>
+                    </div>
+
+                    <div id="muscle-display" class="relative min-h-[400px]">
+                    </div>
+                </div>
+            </section>
+            
+            <section id="comparison-table" class="mb-16">
+                <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-[#3C3633]">Tabla Comparativa Rápida</h2>
+                <div class="overflow-x-auto bg-white rounded-2xl shadow-lg p-4">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b-2 border-[#E07A5F]">
+                                <th class="p-4 text-sm font-bold uppercase text-gray-700">Característica</th>
+                                <th class="p-4 text-sm font-bold uppercase text-gray-700">Esquelético</th>
+                                <th class="p-4 text-sm font-bold uppercase text-gray-700">Cardíaco</th>
+                                <th class="p-4 text-sm font-bold uppercase text-gray-700">Liso</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-b border-gray-200">
+                                <td class="p-4 font-semibold">Control Nervioso</td>
+                                <td class="p-4">Voluntario</td>
+                                <td class="p-4">Involuntario</td>
+                                <td class="p-4">Involuntario</td>
+                            </tr>
+                            <tr class="border-b border-gray-200 bg-gray-50">
+                                <td class="p-4 font-semibold">Apariencia Celular</td>
+                                <td class="p-4">Estriado, cilíndrico, multinucleado</td>
+                                <td class="p-4">Estriado, ramificado, un solo núcleo</td>
+                                <td class="p-4">No estriado, fusiforme, un solo núcleo</td>
+                            </tr>
+                            <tr class="border-b border-gray-200">
+                                <td class="p-4 font-semibold">Ubicación Principal</td>
+                                <td class="p-4">Unido a los huesos</td>
+                                <td class="p-4">Paredes del corazón</td>
+                                <td class="p-4">Paredes de órganos internos (ej. estómago, vasos sanguíneos)</td>
+                            </tr>
+                            <tr class="bg-gray-50">
+                                <td class="p-4 font-semibold">Función Principal</td>
+                                <td class="p-4">Movimiento del cuerpo</td>
+                                <td class="p-4">Bombeo de sangre</td>
+                                <td class="p-4">Movimiento de sustancias en órganos</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="visual-comparison">
+                <h2 class="text-2xl md:text-3xl font-bold text-center mb-2 text-[#3C3633]">Comparación Funcional</h2>
+                 <p class="mt-2 text-gray-500 text-center mb-8">Este gráfico compara los perfiles funcionales de cada tipo de músculo. Un valor más alto indica una mayor capacidad para esa característica.</p>
+                <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
+                    <div class="chart-container">
+                        <canvas id="muscleChart"></canvas>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="text-center mt-16 py-6 border-t border-gray-200">
+            <p class="text-gray-500">&copy; 2025 Explorador Muscular. Creado con fines educativos.</p>
+        </footer>
+    </div>
+
+    <script>
+        const muscleData = {
+            skeletal: {
+                title: 'Músculo Esquelético',
+                icon: '💪',
+                description: 'El músculo esquelético es el tipo de músculo que la mayoría de la gente conoce. Es el que se une a los huesos a través de los tendones y es responsable de todos los movimientos voluntarios, desde caminar hasta levantar objetos. Sus células son largas y cilíndricas, y su apariencia estriada se debe a la disposición ordenada de las proteínas contráctiles.',
+                features: [
+                    { name: 'Control', value: 'Voluntario', icon: '🧠' },
+                    { name: 'Estriaciones', value: 'Sí', icon: '📊' },
+                    { name: 'Ubicación', value: 'Unido al esqueleto', icon: '🦴' },
+                    { name: 'Función', value: 'Movimiento y postura', icon: '🏃' }
+                ]
+            },
+            cardiac: {
+                title: 'Músculo Cardíaco',
+                icon: '❤️',
+                description: 'Este músculo especializado se encuentra únicamente en las paredes del corazón. A diferencia del músculo esquelético, su contracción es involuntaria y está regulada por el sistema nervioso autónomo y las propias células marcapasos del corazón. Su estructura ramificada y estriada permite que las contracciones sean coordinadas y potentes, bombeando sangre a todo el cuerpo de forma continua.',
+                features: [
+                    { name: 'Control', value: 'Involuntario', icon: '⚙️' },
+                    { name: 'Estriaciones', value: 'Sí', icon: '📊' },
+                    { name: 'Ubicación', value: 'Solo en el corazón', icon: '❤️' },
+                    { name: 'Función', value: 'Bombear sangre', icon: '💨' }
+                ]
+            },
+            smooth: {
+                title: 'Músculo Liso',
+                icon: '〰️',
+                description: 'El músculo liso se encuentra en las paredes de los órganos internos huecos, como el estómago, los intestinos, la vejiga y los vasos sanguíneos. Su contracción es lenta, sostenida e involuntaria. No presenta estrías bajo el microscopio, de ahí su nombre. Juega un papel crucial en procesos automáticos como la digestión (peristalsis) y la regulación de la presión arterial.',
+                features: [
+                    { name: 'Control', value: 'Involuntario', icon: '⚙️' },
+                    { name: 'Estriaciones', value: 'No', icon: '🚫' },
+                    { name: 'Ubicación', value: 'Órganos internos', icon: '🧘' },
+                    { name: 'Función', value: 'Procesos internos', icon: '🔄' }
+                ]
+            },
+        };
+
+        const muscleSelector = document.getElementById('muscle-selector');
+        const muscleDisplay = document.getElementById('muscle-display');
+        const buttons = document.querySelectorAll('.muscle-btn');
+
+        function updateDisplay(muscleKey) {
+            const data = muscleData[muscleKey];
+            
+            let currentCard = muscleDisplay.querySelector('.content-card');
+            if (currentCard) {
+                currentCard.classList.add('hidden-card');
+                currentCard.classList.remove('visible-card');
+                
+                setTimeout(() => {
+                     if(currentCard.parentElement === muscleDisplay) {
+                        muscleDisplay.removeChild(currentCard);
+                     }
+                }, 500);
+            }
+
+            const newCard = document.createElement('div');
+            newCard.className = 'content-card hidden-card absolute w-full';
+            
+            let featuresHtml = data.features.map(feature => `
+                <div class="flex items-center bg-gray-100 p-4 rounded-lg">
+                    <span class="text-3xl mr-4">${feature.icon}</span>
+                    <div>
+                        <p class="font-semibold text-gray-700">${feature.name}</p>
+                        <p class="text-gray-900 font-bold">${feature.value}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            newCard.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                    <div class="text-center md:text-left">
+                        <span class="text-6xl">${data.icon}</span>
+                        <h3 class="text-3xl font-bold text-[#3C3633] mt-2">${data.title}</h3>
+                        <p class="mt-4 text-gray-600">${data.description}</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        ${featuresHtml}
+                    </div>
+                </div>
+            `;
+            
+            muscleDisplay.appendChild(newCard);
+
+            setTimeout(() => {
+                newCard.classList.remove('hidden-card');
+                newCard.classList.add('visible-card');
+            }, 50);
+            
+            buttons.forEach(btn => {
+                btn.classList.remove('active-btn');
+                btn.classList.add('inactive-btn');
+                if (btn.dataset.muscle === muscleKey) {
+                    btn.classList.add('active-btn');
+                    btn.classList.remove('inactive-btn');
+                }
+            });
+        }
+
+        muscleSelector.addEventListener('click', (e) => {
+            if (e.target.tagName === 'BUTTON') {
+                const muscleKey = e.target.dataset.muscle;
+                updateDisplay(muscleKey);
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateDisplay('skeletal');
+
+            const ctx = document.getElementById('muscleChart').getContext('2d');
+            const chartData = {
+                labels: ['Control Voluntario', 'Velocidad de Contracción', 'Resistencia a la Fatiga', 'Capacidad de Regeneración', 'Ritmicidad'],
+                datasets: [
+                    {
+                        label: 'Esquelético',
+                        data: [10, 8, 3, 7, 1],
+                        backgroundColor: 'rgba(224, 122, 95, 0.2)',
+                        borderColor: 'rgba(224, 122, 95, 1)',
+                        pointBackgroundColor: 'rgba(224, 122, 95, 1)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgba(224, 122, 95, 1)'
+                    },
+                    {
+                        label: 'Cardíaco',
+                        data: [1, 5, 10, 2, 10],
+                        backgroundColor: 'rgba(129, 178, 154, 0.2)',
+                        borderColor: 'rgba(129, 178, 154, 1)',
+                        pointBackgroundColor: 'rgba(129, 178, 154, 1)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgba(129, 178, 154, 1)'
+                    },
+                    {
+                        label: 'Liso',
+                        data: [1, 2, 9, 9, 6],
+                        backgroundColor: 'rgba(60, 54, 51, 0.2)',
+                        borderColor: 'rgba(60, 54, 51, 1)',
+                        pointBackgroundColor: 'rgba(60, 54, 51, 1)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgba(60, 54, 51, 1)'
+                    }
+                ]
+            };
+            const config = {
+                type: 'radar',
+                data: chartData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: {
+                                color: 'rgba(0, 0, 0, 0.1)'
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.1)'
+                            },
+                            pointLabels: {
+                                font: {
+                                    size: 12,
+                                    weight: 'bold'
+                                },
+                                color: '#3C3633'
+                            },
+                            ticks: {
+                                backdropColor: '#FDFBF6',
+                                color: '#6b7280',
+                                stepSize: 2
+                            },
+                            suggestedMin: 0,
+                            suggestedMax: 10
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 14,
+                                    weight: '600'
+                                },
+                                color: '#3C3633'
+                            }
+                        },
+                        tooltip: {
+                            enabled: true,
+                            backgroundColor: '#3C3633',
+                            titleFont: {
+                                weight: 'bold'
+                            },
+                            bodyFont: {
+                                weight: 'normal'
+                            },
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.r !== null) {
+                                        label += context.parsed.r + ' / 10';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+            new Chart(ctx, config);
+        });
+    </script>
+</body>
+</html>
